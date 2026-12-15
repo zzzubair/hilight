@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Checklist with a submit bar and a filter drawer</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        color: #1b2630;
+        background: #f3f5f7;
+      }
+      main {
+        width: 520px;
+        margin-left: 24px;
+        /* No room for the bar: at the end of the page the last item sits under its button. */
+        padding: 24px 0 40px;
+      }
+      main p {
+        margin: 40px 0 0;
+        font-size: 16px;
+        line-height: 20px;
+      }
+      .spacer {
+        height: 1600px;
+      }
+      .bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 96px;
+        background: #1b2630;
+      }
+      .bar button {
+        position: absolute;
+        top: 24px;
+        left: 16px;
+        width: 544px;
+        height: 44px;
+        border: 0;
+        background: #2f6fde;
+        color: #fff;
+        font: inherit;
+      }
+      /* Pulled 80px above the window, with its header stuck 80px down to show at the top edge. */
+      .drawer {
+        position: fixed;
+        top: -80px;
+        right: 0;
+        width: 240px;
+        height: 400px;
+        overflow-y: auto;
+        background: #fff;
+      }
+      .drawer h2 {
+        position: sticky;
+        top: 80px;
+        height: 56px;
+        margin: 0;
+        padding: 16px;
+        font-size: 16px;
+        background: #1b2630;
+        color: #fff;
+      }
+      .drawer p {
+        margin: 0;
+        padding: 0 16px;
+        font-size: 14px;
+        line-height: 20px;
+      }
+      .drawer .first {
+        margin-top: 44px;
+      }
+      .drawer .more {
+        height: 600px;
+        padding-top: 40px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Launch checklist</h1>
+      <div class="spacer"></div>
+      <p>Billing settings reviewed</p>
+      <p>Support rota confirmed for launch day</p>
+    </main>
+    <div class="bar"><button type="button">Submit checklist</button></div>
+    <nav class="drawer" aria-label="Filters">
+      <h2>Filters</h2>
+      <p class="first">Owner is platform team</p>
+      <p class="more">Status is open</p>
+    </nav>
+    <script>
+      // Opened at the end of the list, as a reviewer finishing the checklist would leave it.
+      const toEnd = () => window.scrollTo(0, document.documentElement.scrollHeight);
+      toEnd();
+      window.addEventListener("message", (event) => {
+        if (event.data && event.data.type === "lavish:restoreScroll") setTimeout(toEnd, 0);
+      });
+    </script>
+  </body>
+</html>

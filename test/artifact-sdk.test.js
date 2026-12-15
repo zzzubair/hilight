@@ -11,6 +11,8 @@ import {
   isModeToggleHotkeyEvent,
   isNativeInteractiveControl,
   isNearTotalOcclusion,
+  permanentlyShownSpan,
+  reachableScrollSpan,
 } from "../src/artifact-sdk.js";
 
 function node(tag, attrs = {}, children = []) {
@@ -369,35 +371,177 @@ test("isNearTotalOcclusion requires enough samples and at least ninety percent c
   assert.equal(isNearTotalOcclusion({ occludedSamples: 4, totalSamples: 4 }), false);
 });
 
-test("canScrollClearOfPinned clears only text the reader can scroll out from under a pinned element", () => {
-  const bottomBar = { pinnedTop: 804, pinnedBottom: 900, viewTop: 0, viewBottom: 900 };
+// A 900px window that the page can scroll `up` and `down` from where it is now.
+const windowLevel = (up, down) => ({ top: 0, bottom: 900, up, down });
+
+test("canScrollClearOfPinned clears only lines the reader can scroll out from under a pinned element", () => {
+  const bottomBar = { top: 804, bottom: 900 };
+  const row = { top: 830, bottom: 850 };
   // A long page: scrolling down lifts the row above a fixed bottom bar.
-  assert.equal(canScrollClearOfPinned({ ...bottomBar, y: 840, scrollUp: 0, scrollDown: 1200 }), true);
+  assert.equal(canScrollClearOfPinned({ ...row, levels: [windowLevel(0, 1200)], cover: bottomBar }), true);
   // A page that cannot scroll leaves the row under the bar.
-  assert.equal(canScrollClearOfPinned({ ...bottomBar, y: 840, scrollUp: 0, scrollDown: 0 }), false);
-  // A page that scrolls, but not far enough to lift the row above the bar.
-  assert.equal(canScrollClearOfPinned({ ...bottomBar, y: 880, scrollUp: 0, scrollDown: 30 }), false);
+  assert.equal(canScrollClearOfPinned({ ...row, levels: [windowLevel(0, 0)], cover: bottomBar }), false);
+  // A page that scrolls, but not far enough to lift the whole line above the bar.
+  assert.equal(canScrollClearOfPinned({ ...row, levels: [windowLevel(0, 30)], cover: bottomBar }), false);
   // Scrolled to the end: the row can only move down and out of the window, so it stays covered.
-  assert.equal(canScrollClearOfPinned({ ...bottomBar, y: 840, scrollUp: 2000, scrollDown: 0 }), false);
+  assert.equal(canScrollClearOfPinned({ ...row, levels: [windowLevel(2000, 0)], cover: bottomBar }), false);
 
   // A sticky header after a restored scroll: scrolling back up lowers the text below it.
-  const header = { pinnedTop: 0, pinnedBottom: 56, viewTop: 0, viewBottom: 900 };
-  assert.equal(canScrollClearOfPinned({ ...header, y: 30, scrollUp: 400, scrollDown: 0 }), true);
+  const header = { top: 0, bottom: 56 };
+  const line = { top: 20, bottom: 44 };
+  assert.equal(canScrollClearOfPinned({ ...line, levels: [windowLevel(400, 0)], cover: header }), true);
   // At the top of the page there is nothing to scroll back to.
-  assert.equal(canScrollClearOfPinned({ ...header, y: 30, scrollUp: 0, scrollDown: 400 }), false);
+  assert.equal(canScrollClearOfPinned({ ...line, levels: [windowLevel(0, 400)], cover: header }), false);
 
   // A pinned layer over the whole window can never be scrolled clear.
+  const everything = { top: 0, bottom: 900 };
+  assert.equal(
+    canScrollClearOfPinned({ top: 400, bottom: 420, levels: [windowLevel(500, 500)], cover: everything }),
+    false,
+  );
+});
+
+test("canScrollClearOfPinned keeps a line inside every scroller it scrolls through", () => {
+  // A log spanning y=100 to 800 is already at its end, and a fixed bar covers y=720 to 800. Scrolling
+  // the log back up only moves its last row below y=800, where the log clips it: still covered.
+  const log = { top: 100, bottom: 800, up: 2000, down: 0 };
+  const lastRow = { top: 760, bottom: 780 };
+  const bar = { top: 720, bottom: 800 };
+  assert.equal(canScrollClearOfPinned({ ...lastRow, levels: [log, windowLevel(0, 0)], cover: bar }), false);
+  // With room left to scroll, the same row lifts above the bar inside the log.
+  assert.equal(
+    canScrollClearOfPinned({ ...lastRow, levels: [{ ...log, down: 300 }, windowLevel(0, 0)], cover: bar }),
+    true,
+  );
+  // A code block that cannot scroll vertically, inside that log: the log still lifts it.
+  const codeBlock = { top: 740, bottom: 790, up: 0, down: 0 };
+  assert.equal(
+    canScrollClearOfPinned({ ...lastRow, levels: [codeBlock, { ...log, down: 300 }, windowLevel(0, 0)], cover: bar }),
+    true,
+  );
+  // A scroller that starts below the window on a long page: scrolling the page brings it up.
+  const lowPanel = { top: 820, bottom: 1500, up: 0, down: 0 };
   assert.equal(
     canScrollClearOfPinned({
-      y: 400,
-      pinnedTop: 0,
-      pinnedBottom: 900,
-      viewTop: 0,
-      viewBottom: 900,
-      scrollUp: 500,
-      scrollDown: 500,
+      top: 840,
+      bottom: 860,
+      levels: [lowPanel, windowLevel(0, 600)],
+      cover: { top: 804, bottom: 900 },
+    }),
+    true,
+  );
+  // A gap above the cover thinner than the line does not count as clear.
+  const sliver = { top: 600, bottom: 900, up: 0, down: 400 };
+  assert.equal(
+    canScrollClearOfPinned({
+      top: 700,
+      bottom: 720,
+      levels: [sliver, windowLevel(0, 0)],
+      cover: { top: 610, bottom: 900 },
     }),
     false,
+  );
+});
+
+test("canScrollClearOfPinned moves the line against the cover only through boxes the cover does not move with", () => {
+  // A drawer fixed from y=-80 to 320, scrolled to its top, with a header stuck at y=0 to 56. The
+  // drawer's own scroll moves the line under the header, but only upward, out of the window.
+  const drawer = { top: -80, bottom: 320, up: 0, down: 400 };
+  const header = { top: 0, bottom: 56 };
+  const line = { top: 20, bottom: 40 };
+  const drawerLevels = [drawer, windowLevel(0, 0)];
+  assert.equal(canScrollClearOfPinned({ ...line, levels: drawerLevels, moving: 1, cover: header }), false);
+  // Scrolled part way down instead, the drawer can lower the line below the header.
+  const scrolled = [{ ...drawer, up: 200 }, windowLevel(0, 0)];
+  assert.equal(canScrollClearOfPinned({ ...line, levels: scrolled, moving: 1, cover: header }), true);
+
+  // An app shell's message list above a composer that is fixed to the shell, not the window: the
+  // list's own scroll lifts the row clear even though the page cannot move it.
+  const list = { top: 64, bottom: 804, up: 0, down: 300 };
+  const composer = { top: 740, bottom: 804 };
+  const row = { top: 760, bottom: 780 };
+  assert.equal(canScrollClearOfPinned({ ...row, levels: [list, windowLevel(0, 0)], moving: 1, cover: composer }), true);
+  // A cover that moves with every box around the line never comes off it.
+  assert.equal(
+    canScrollClearOfPinned({ ...row, levels: [list, windowLevel(0, 0)], moving: 0, cover: composer }),
+    false,
+  );
+});
+
+test("canScrollClearOfPinned ignores boxes that clip only sideways and lines that never fit a box", () => {
+  // A 4px-tall wrapper that clips only sideways lets its text run below it, so after a restored
+  // scroll the page can lower the line out from under a sticky header.
+  const sideways = { top: 10, bottom: 14, up: 0, down: 0, clipsY: false };
+  const header = { top: 0, bottom: 56 };
+  assert.equal(
+    canScrollClearOfPinned({ top: 20, bottom: 40, levels: [sideways, windowLevel(400, 0)], cover: header }),
+    true,
+  );
+  // A box shorter than the line never shows all of it, however far the page scrolls.
+  const tiny = { top: 10, bottom: 14, up: 0, down: 0 };
+  assert.equal(
+    canScrollClearOfPinned({ top: 20, bottom: 40, levels: [tiny, windowLevel(400, 0)], cover: header }),
+    false,
+  );
+});
+
+test("permanentlyShownSpan cuts a line only at boxes that clip it without scrolling", () => {
+  const line = { top: 100, bottom: 124 };
+  // A one-line title in a box slightly shorter than its line: the cut-off part never shows.
+  const shortBox = { top: 98, bottom: 118, clipsY: true, scrolls: false };
+  assert.deepEqual(permanentlyShownSpan({ ...line, levels: [shortBox, { ...windowLevel(0, 0), scrolls: true }] }), {
+    top: 100,
+    bottom: 118,
+  });
+  // A box that clips only sideways cuts nothing vertically; the short box outside it still does.
+  const sideways = { top: 104, bottom: 110, clipsY: false, scrolls: false };
+  assert.deepEqual(permanentlyShownSpan({ ...line, levels: [sideways, shortBox] }), { top: 100, bottom: 118 });
+  // A scroller's edge and the window's edge only hide the rest until the reader scrolls, and a
+  // clipping box outside a scroller does not move with the line, so none of them cut it.
+  const scroller = { top: 0, bottom: 110, clipsY: true, scrolls: true, up: 0, down: 300 };
+  const shell = { top: 0, bottom: 105, clipsY: true, scrolls: false };
+  assert.deepEqual(permanentlyShownSpan({ ...line, levels: [scroller, shell, windowLevel(0, 0)] }), line);
+  assert.deepEqual(permanentlyShownSpan({ ...line, levels: [windowLevel(0, 0)] }), line);
+  assert.deepEqual(permanentlyShownSpan({ ...line, levels: [] }), line);
+});
+
+test("a last row that pokes out above a fixed footer at full scroll is still covered", () => {
+  // A 20px invoice total at y=895 to 915 in a 900px window, 63px of scroll left, footer at 836 to
+  // 900. At full scroll the total sits at 832 to 852, so 16px of it stays behind the footer.
+  const page = { ...windowLevel(0, 63), scrolls: true };
+  const total = permanentlyShownSpan({ top: 895, bottom: 915, levels: [page] });
+  assert.equal(canScrollClearOfPinned({ ...total, levels: [page], cover: { top: 836, bottom: 900 } }), false);
+  // With 80px of scroll the whole line clears the footer.
+  const longer = { ...windowLevel(0, 80), scrolls: true };
+  assert.equal(canScrollClearOfPinned({ ...total, levels: [longer], cover: { top: 836, bottom: 900 } }), true);
+});
+
+test("reachableScrollSpan is the stretch of the page that scrolling can bring into view", () => {
+  // The page alone: its scroll range above and below the window.
+  assert.deepEqual(reachableScrollSpan([windowLevel(120, 2000)]), { top: -120, bottom: 2900 });
+  // A drawer fixed 48px above the window: scrolling it only moves its content further up, so its
+  // first 48px can never be shown.
+  const drawer = { top: -48, bottom: 352, up: 0, down: 600 };
+  const span = reachableScrollSpan([drawer, windowLevel(0, 0)]);
+  assert.deepEqual(span, { top: 0, bottom: 952 });
+  assert.ok(
+    classifyMaterialRectEscape({ rect: { top: -48, bottom: -8, height: 40 }, boundary: span, axes: ["vertical"] }),
+  );
+  assert.equal(
+    classifyMaterialRectEscape({ rect: { top: 0, bottom: 40, height: 40 }, boundary: span, axes: ["vertical"] }),
+    null,
+  );
+  // A list that scrolls inside an app shell reaches every row below the fold.
+  const list = { top: 64, bottom: 804, up: 0, down: 1500 };
+  assert.deepEqual(reachableScrollSpan([list, windowLevel(0, 0)]), { top: 64, bottom: 2304 });
+  // A scroller with no height shows nothing, so nothing inside it is reachable.
+  const collapsed = reachableScrollSpan([{ top: 300, bottom: 300, up: 0, down: 96 }, windowLevel(0, 0)]);
+  assert.ok(
+    classifyMaterialRectEscape({
+      rect: { top: 300, bottom: 340, height: 40 },
+      boundary: collapsed,
+      axes: ["vertical"],
+    }),
   );
 });
 

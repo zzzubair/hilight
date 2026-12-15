@@ -1193,8 +1193,9 @@ test("artifact SDK verifies severe clipping from direct rendered text fragments"
   assert.match(js, /auditUnreachableLeftText/);
   assert.match(js, /viewport-unreachable-content/);
   assert.match(js, /hasStandardVisuallyHiddenAncestor/);
-  assert.match(js, /rootVerticalScrollLocked/);
-  assert.match(js, /hasReachableVerticalScrollerAncestor/);
+  // Reaching a control is judged through every scroller around it, so that helper ships too.
+  assert.match(js, /function scrollChain/);
+  assert.match(js, /const reachableScrollSpan=function reachableScrollSpan\(/);
 });
 
 test("artifact SDK reports only near-total occlusion by an opaque sibling", () => {
@@ -1210,6 +1211,7 @@ test("artifact SDK reports only near-total occlusion by an opaque sibling", () =
   assert.match(js, /minRatio = 0\.9/);
   // Pinned bars and scroll clipping are judged in the page, so the pure helper must ship with it.
   assert.match(js, /const canScrollClearOfPinned=function canScrollClearOfPinned\(/);
+  assert.match(js, /const permanentlyShownSpan=function permanentlyShownSpan\(/);
 });
 
 test("artifact SDK reports its scroll position and restores it on request", () => {

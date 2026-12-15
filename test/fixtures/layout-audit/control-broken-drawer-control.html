@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Settings drawer pulled above the window</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        color: #1b2630;
+        background: #f3f5f7;
+      }
+      main {
+        max-width: 560px;
+        padding: 32px;
+      }
+      /* The drawer is pulled up to hide its own top edge, which also hides its first control:
+         scrolling the drawer only moves its content further up. */
+      .drawer {
+        position: fixed;
+        top: -48px;
+        right: 0;
+        width: 240px;
+        height: 400px;
+        overflow-y: auto;
+        background: #fff;
+        border-left: 1px solid #aebbc4;
+      }
+      .drawer button {
+        display: block;
+        width: 100%;
+        height: 40px;
+        margin: 0 0 8px;
+        font: inherit;
+      }
+      .drawer .more {
+        height: 600px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Settings</h1>
+      <p>Choose a section from the drawer.</p>
+    </main>
+    <nav class="drawer">
+      <button type="button">Close drawer</button>
+      <button type="button">Profile</button>
+      <button type="button">Notifications</button>
+      <button type="button">Billing</button>
+      <div class="more"></div>
+    </nav>
+  </body>
+</html>

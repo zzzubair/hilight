@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Changelog reopened part way down, with a zoomed preview</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        color: #1b2630;
+        background: #f3f5f7;
+      }
+      /* A layout wrapper that generates no box, so its overflow does nothing and the header
+         sticks to the window. */
+      .frame {
+        display: contents;
+        overflow: auto;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        height: 56px;
+        padding: 16px 24px;
+        background: #1b2630;
+        color: #fff;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 0 20px 150vh;
+      }
+      .lead {
+        height: 384px;
+        margin: 0;
+        padding-top: 24px;
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 24px;
+      }
+      .columns p {
+        margin: 0;
+        font-size: 16px;
+        line-height: 24px;
+      }
+      /* Clips only sideways: its text runs on below its 4px height. */
+      .clip-x {
+        height: 4px;
+        overflow-x: clip;
+        overflow-y: visible;
+      }
+      /* A one-line title in a box slightly shorter than its line, cut off at the descenders. */
+      .short {
+        height: 18px;
+        overflow: hidden;
+      }
+      /* A preview zoomed out to half size: its 16px borders render at 8px. */
+      .pane {
+        width: 400px;
+        height: 400px;
+        margin-top: 120px;
+        border: 16px solid #8a99a6;
+        overflow-y: auto;
+        transform: scale(0.5);
+        transform-origin: top left;
+        background: #fff;
+      }
+      .pane .fill {
+        height: 328px;
+        margin: 0;
+      }
+      .pane button {
+        display: block;
+        width: 100%;
+        height: 40px;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="frame">
+      <header><strong>Changelog</strong></header>
+    </div>
+    <main>
+      <p class="lead">Each entry lists the area and the change.</p>
+      <div class="columns">
+        <p id="left">Exports keep currency.</p>
+        <div class="clip-x"><p id="right">Chips stay on one line.</p></div>
+        <div class="short"><p id="title">Search ships next week.</p></div>
+      </div>
+      <div class="pane">
+        <p class="fill">Preview of the release email.</p>
+        <button type="button">Send test email</button>
+      </div>
+    </main>
+    <script>
+      // Stand in for a reviewer's restored position, which leaves all three entries under the header.
+      const restore = () => window.scrollTo(0, 420);
+      restore();
+      window.addEventListener("message", (event) => {
+        if (event.data && event.data.type === "lavish:restoreScroll") setTimeout(restore, 0);
+      });
+
+      // Tripwire: if each entry is not one line under the header, the clips do not cut their text
+      // short, or the preview button is not flush with the pane's inner edge when audited,
+      // show a control the audit always reports, so a clean result cannot come from a page that
+      // drifted out of shape.
+      function exercised() {
+        const header = document.querySelector("header");
+        const under = (id) => {
+          const rect = document.getElementById(id).getBoundingClientRect();
+          return header.contains(document.elementFromPoint(rect.left + 20, rect.top + rect.height / 2));
+        };
+        const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+        const oneLine = ["left", "right", "title"].every((id) => rect(`#${id}`).height === 24);
+        const pane = document.querySelector(".pane").getBoundingClientRect();
+        const button = document.querySelector(".pane button").getBoundingClientRect();
+        return (
+          oneLine &&
+          ["left", "right", "title"].every(under) &&
+          rect("#right").bottom > rect(".clip-x").bottom + 10 &&
+          rect("#title").bottom > rect(".short").bottom + 4 &&
+          Math.abs(button.bottom - (pane.bottom - 8)) < 0.5
+        );
+      }
+      function check() {
+        const wire = document.getElementById("shape-not-exercised");
+        let ok = false;
+        try {
+          ok = exercised();
+        } catch {
+          // A missing element means the page no longer has the shape it tests.
+        }
+        if (ok) wire?.remove();
+        else if (!wire) {
+          document.body.insertAdjacentHTML(
+            "beforeend",
+            '<button id="shape-not-exercised" style="position:fixed;top:8px;left:-400px;width:200px">Shape not exercised</button>',
+          );
+        }
+      }
+      addEventListener("load", () => requestAnimationFrame(check));
+      addEventListener("scroll", () => requestAnimationFrame(check), true);
+    </script>
+  </body>
+</html>
