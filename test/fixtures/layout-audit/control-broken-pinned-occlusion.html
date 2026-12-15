@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Covered text on a scrolling page</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        color: #1b2630;
+        background: #f3f5f7;
+      }
+      main {
+        width: min(620px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 32px 0 160vh;
+      }
+      /* An absolutely positioned opaque panel sits on top of text that scrolls with it, so
+         scrolling never uncovers the text. */
+      .card {
+        position: relative;
+        border: 1px solid #aebbc4;
+        background: #fff;
+      }
+      .card p {
+        margin: 0;
+        padding: 20px;
+        font-size: 18px;
+        line-height: 1.4;
+      }
+      .card .panel {
+        position: absolute;
+        inset: 0;
+        background: #d9e4ec;
+      }
+      /* A pinned toast is covered by another pinned panel: both stay put while the page scrolls. */
+      .toast {
+        position: fixed;
+        top: 50vh;
+        right: 16px;
+        width: 300px;
+        border: 1px solid #aebbc4;
+      }
+      .toast p {
+        margin: 0;
+        padding: 16px;
+        font-size: 16px;
+        line-height: 1.4;
+      }
+      .toast-cover {
+        position: fixed;
+        top: calc(50vh - 8px);
+        right: 8px;
+        width: 316px;
+        height: 120px;
+        background: #ffd8d2;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Account recovery</h1>
+      <section class="card">
+        <p>Use the trusted phone ending in 8842 to approve this recovery request.</p>
+        <div class="panel" aria-hidden="true"></div>
+      </section>
+    </main>
+    <div class="toast"><p>Your session expires in five minutes.</p></div>
+    <div class="toast-cover" aria-hidden="true"></div>
+  </body>
+</html>

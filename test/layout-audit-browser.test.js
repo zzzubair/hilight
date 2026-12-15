@@ -134,13 +134,16 @@ test(
         inbox = readInbox();
       }
       const poll = run(process.execPath, ["bin/hilight.js", "poll", file, "--timeout-ms", "600"], lavishEnv);
+      const sessionKey = new URL(url).pathname.split("/").pop();
+      const { warnings } = await (await fetch(`http://127.0.0.1:${port}/api/${sessionKey}/layout-warnings`)).json();
+      const found = warnings.map((warning) => `${warning.rule} ${warning.selector}`).join("\n");
 
       assert.equal(inbox.gate, false, `${name}: the artifact is always revealed after a completed pass`);
-      assert.equal(Number(inbox.badge), expectedCount, name);
+      assert.equal(Number(inbox.badge), expectedCount, `${name} at ${viewport}\n${found}`);
       assert.equal(inbox.wrapHidden, expectedCount === 0, name);
       assert.match(poll, /status:\s*waiting/, `${name}: detection alone must never wake an agent`);
       assert.doesNotMatch(poll, /layout_warnings\[/, name);
-      return { inbox, poll };
+      return { inbox, poll, rules: warnings.map((warning) => warning.rule) };
     }
 
     try {
@@ -160,6 +163,24 @@ test(
         await audit(name, "1440x1000x1", settleMs, 0);
         await audit(name, "390x844x1,mobile,touch", settleMs, 0);
       }
+
+      // Text that is only scrolled out of view, or scrolled behind pinned page chrome, is not
+      // covered. Each page loads a row of text right behind its bar: a fixed submit bar over a
+      // scrolling page, an app shell whose list scrolls above a footer bar (the clipped row's
+      // client rects still land on the bar), and sticky header and footer bars. 1285x900 is the
+      // desktop window the false warnings were first seen at.
+      for (const name of ["real-fixed-submit-bar", "real-app-shell-bar", "real-sticky-bars"]) {
+        await audit(name, "1285x900x1", 3200, 0);
+        await audit(name, "390x844x1,mobile,touch", 3200, 0);
+      }
+
+      // Covered text the reader cannot scroll clear of still warns: an absolutely positioned panel
+      // over text that scrolls with it, a pinned toast under another pinned panel, and a fixed bar
+      // over a page that cannot scroll.
+      const pinned = await audit("control-broken-pinned-occlusion", "1285x900x1", 3200, 2);
+      assert.deepEqual(pinned.rules, ["overlapping-text", "overlapping-text"]);
+      const locked = await audit("control-broken-locked-bar", "1285x900x1", 3200, 1);
+      assert.deepEqual(locked.rules, ["overlapping-text"]);
 
       await audit("control-broken-overflow", "1440x1000x1", 3200, 0);
       await audit("control-broken-overflow", "390x844x1,mobile,touch", 3200, 1);
