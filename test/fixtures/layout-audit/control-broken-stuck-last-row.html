@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Activity log with a composer over its newest entry</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      /* App shell: the page never scrolls; the log scrolls between a header and a status line. */
+      body {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+        overflow: hidden;
+        font-family: system-ui, sans-serif;
+        color: #1b2630;
+        background: #f3f5f7;
+      }
+      header {
+        flex: none;
+        height: 64px;
+        padding: 20px 24px;
+        background: #fff;
+        border-bottom: 1px solid #c9d3da;
+      }
+      /* No bottom padding, so the newest entry can never scroll out from under the composer. */
+      .log {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 0 24px;
+      }
+      .log p {
+        margin: 0;
+        padding: 12px 0;
+        border-bottom: 1px solid #dde3e7;
+        font-size: 15px;
+        line-height: 20px;
+      }
+      .status {
+        flex: none;
+        height: 48px;
+        padding: 14px 24px;
+        background: #e4e9ed;
+        font-size: 14px;
+      }
+      .composer {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 48px;
+        height: 64px;
+        background: #1b2630;
+      }
+    </style>
+  </head>
+  <body>
+    <header><strong>Deploy activity</strong></header>
+    <div class="log">
+      <p>Build 412 started on main</p>
+      <p>Unit tests passed in 3m 12s</p>
+      <p>Integration tests passed in 7m 40s</p>
+      <p>Image pushed to the registry</p>
+      <p>Canary deploy started in one region</p>
+      <p>Canary error rate stayed flat</p>
+      <p>Rollout reached 25 percent of hosts</p>
+      <p>Rollout reached 50 percent of hosts</p>
+      <p>Rollout reached 75 percent of hosts</p>
+      <p>Rollout reached every host</p>
+      <p>Smoke checks passed in every region</p>
+      <p>Old image kept for one day</p>
+      <p>On-call handoff note posted</p>
+      <p>Dashboards show normal traffic</p>
+      <p>Release notes published</p>
+      <p>Customer status page updated</p>
+      <p>Feature flag turned on for staff</p>
+      <p>Feature flag turned on for beta users</p>
+      <p>Support team briefed on the change</p>
+      <p>Rollback window closes at 18:00 today</p>
+    </div>
+    <div class="status">Connected</div>
+    <div class="composer" aria-hidden="true"></div>
+    <script>
+      // The log opens at its newest entry.
+      const log = document.querySelector(".log");
+      log.scrollTop = log.scrollHeight;
+    </script>
+  </body>
+</html>

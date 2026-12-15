@@ -1193,8 +1193,9 @@ test("artifact SDK verifies severe clipping from direct rendered text fragments"
   assert.match(js, /auditUnreachableLeftText/);
   assert.match(js, /viewport-unreachable-content/);
   assert.match(js, /hasStandardVisuallyHiddenAncestor/);
-  assert.match(js, /rootVerticalScrollLocked/);
-  assert.match(js, /hasReachableVerticalScrollerAncestor/);
+  // Reaching a control is judged through every scroller around it, so that helper ships too.
+  assert.match(js, /function scrollChain/);
+  assert.match(js, /const reachableScrollSpan=function reachableScrollSpan\(/);
 });
 
 test("artifact SDK reports only near-total occlusion by an opaque sibling", () => {

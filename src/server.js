@@ -24,6 +24,7 @@ import {
   uniqueElementSelector,
   isNearTotalOcclusion,
   canScrollClearOfPinned,
+  reachableScrollSpan,
   isTrustedAttachmentResult,
   attachmentSizeError,
   acceptedImageTypes,
@@ -3681,6 +3682,7 @@ const isMaterialPageOverflow=${isMaterialPageOverflow.toString()};
 const findStableLayoutFindings=${findStableLayoutFindings.toString()};
 const isNearTotalOcclusion=${isNearTotalOcclusion.toString()};
 const canScrollClearOfPinned=${canScrollClearOfPinned.toString()};
+const reachableScrollSpan=${reachableScrollSpan.toString()};
 const attachmentSizeError=${attachmentSizeError.toString()};
 const classifyAttachmentBatch=${classifyAttachmentBatch.toString()};
 const partitionDroppedFiles=${partitionDroppedFiles.toString()};

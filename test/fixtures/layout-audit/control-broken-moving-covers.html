@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Covers that move with the text they cover</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        color: #1b2630;
+        background: #f3f5f7;
+      }
+      main {
+        width: min(620px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 32px 0 150vh;
+        display: grid;
+        gap: 24px;
+      }
+      main p {
+        margin: 0;
+        padding: 16px;
+        font-size: 17px;
+        line-height: 24px;
+      }
+      /* 1. The transform makes the card the fixed shade's containing block, so the shade scrolls
+         with the card and never uncovers its text. */
+      .card {
+        transform: translateZ(0);
+        border: 1px solid #aebbc4;
+        background: #fff;
+      }
+      .card .shade {
+        position: fixed;
+        inset: 0;
+        background: #d9e4ec;
+      }
+      /* 2. A sticky tag pinned only on the left moves up and down with the text it covers. */
+      .row {
+        display: grid;
+        border: 1px solid #aebbc4;
+        background: #fff;
+      }
+      .row > * {
+        grid-area: 1 / 1;
+      }
+      .row .tag {
+        position: sticky;
+        left: 0;
+        background: #ffd8d2;
+      }
+      /* 3. A wrapper with display: contents has no box, so its overflow clips nothing. */
+      .contents {
+        display: contents;
+        overflow: auto;
+      }
+      .stack {
+        display: grid;
+        border: 1px solid #aebbc4;
+      }
+      .stack > * {
+        grid-area: 1 / 1;
+      }
+      .stack .panel {
+        background: #e6dcf5;
+      }
+      /* 4. The popup is positioned against .anchor, so it paints outside the small scroller it sits
+         in, where an opaque panel covers it. */
+      .anchor {
+        position: relative;
+        height: 140px;
+      }
+      .mini {
+        height: 40px;
+        overflow: auto;
+        border: 1px solid #aebbc4;
+      }
+      .popup {
+        position: absolute;
+        top: 60px;
+        left: 0;
+        right: 0;
+      }
+      .popup-cover {
+        position: absolute;
+        top: 60px;
+        left: 0;
+        right: 0;
+        height: 70px;
+        background: #fde7b0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Covered text that scrolling cannot fix</h1>
+      <section class="card">
+        <p>Use the trusted phone ending in 8842 to approve.</p>
+        <div class="shade" aria-hidden="true"></div>
+      </section>
+      <section class="row">
+        <p>The recovery code expires in ten minutes.</p>
+        <div class="tag" aria-hidden="true"></div>
+      </section>
+      <div class="contents">
+        <section class="stack">
+          <p>Keep this code private and never share it.</p>
+          <div class="panel" aria-hidden="true"></div>
+        </section>
+      </div>
+      <div class="anchor">
+        <div class="mini">
+          <div class="popup"><p>Contact support if the code does not arrive.</p></div>
+        </div>
+        <div class="popup-cover" aria-hidden="true"></div>
+      </div>
+    </main>
+  </body>
+</html>

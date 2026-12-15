@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Triage list with an overlay bar and small panels</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        color: #1b2630;
+        background: #f3f5f7;
+      }
+      .content {
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 0 20px 120px;
+      }
+      /* The intro fills the first screen, so the first row's text loads right behind the bar. */
+      .intro {
+        min-height: calc(100vh - 90px);
+        padding-top: 24px;
+      }
+      .panels {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        align-items: flex-start;
+      }
+      /* A zoomed preview: the pane scrolls 100px of content, drawn at one and a half times size. */
+      .preview {
+        width: 160px;
+        height: 100px;
+        margin-bottom: 60px;
+        overflow-y: auto;
+        transform: scale(1.5);
+        transform-origin: 0 0;
+        background: #fff;
+        border: 1px solid #c9d3da;
+      }
+      .preview .page {
+        position: relative;
+        height: 200px;
+      }
+      .preview button {
+        position: absolute;
+        top: 160px;
+        left: 8px;
+        height: 30px;
+        font: inherit;
+      }
+      /* A chat that opens at its newest message, with older messages above. */
+      .chat {
+        display: flex;
+        flex-direction: column-reverse;
+        width: 220px;
+        height: 120px;
+        overflow-y: auto;
+        background: #fff;
+        border: 1px solid #c9d3da;
+      }
+      .chat button {
+        flex: none;
+        height: 36px;
+        margin: 4px;
+        font: inherit;
+      }
+      /* A ticker painted only inside its own box: the lines below it are clipped, not covered. */
+      .ticker-wrap {
+        width: 240px;
+      }
+      .ticker {
+        contain: paint;
+        height: 40px;
+        background: #fff;
+        border: 1px solid #c9d3da;
+      }
+      .ticker p {
+        margin: 0;
+        padding: 8px;
+        font-size: 14px;
+        line-height: 20px;
+      }
+      .ticker-foot {
+        height: 120px;
+        background: #e4e9ed;
+      }
+      article {
+        margin-bottom: 14px;
+        padding: 12px 16px 16px;
+        background: #fff;
+        border: 1px solid #c9d3da;
+      }
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        font-size: 14px;
+        line-height: 20px;
+      }
+      article p {
+        margin: 6px 0 0;
+        font-size: 14px;
+        line-height: 20px;
+      }
+      /* The overlay layer is transparent and covers the window; only its bottom bar is opaque. */
+      .overlay {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+      }
+      .overlay .bar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 96px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 0 24px;
+        background: #1b2630;
+        pointer-events: auto;
+      }
+      .overlay button {
+        font: inherit;
+        padding: 10px 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="content">
+      <section class="intro">
+        <h1>Findings to triage</h1>
+        <div class="panels">
+          <div class="preview">
+            <div class="page"><button type="button">Open page</button></div>
+          </div>
+          <div class="chat">
+            <button type="button">Newest reply</button>
+            <button type="button">Second reply</button>
+            <button type="button">Third reply</button>
+            <button type="button">Fourth reply</button>
+            <button type="button">Oldest reply</button>
+          </div>
+          <div class="ticker-wrap">
+            <div class="ticker">
+              <p>Deploy freeze starts Friday</p>
+              <p>Billing export fixed in 4.2</p>
+              <p>Search filters ship next week</p>
+            </div>
+            <div class="ticker-foot"></div>
+          </div>
+        </div>
+      </section>
+      <div id="rows">
+        <article>
+          <div class="meta"><span>Finding F-01</span><span>Severity high</span><span>Owner platform</span></div>
+          <p>Retry storm on token refresh</p>
+        </article>
+        <article>
+          <div class="meta"><span>Finding F-02</span><span>Severity medium</span><span>Owner billing</span></div>
+          <p>Invoice export drops the currency</p>
+        </article>
+        <article>
+          <div class="meta"><span>Finding F-03</span><span>Severity low</span><span>Owner design</span></div>
+          <p>Empty state copy is out of date</p>
+        </article>
+      </div>
+    </div>
+    <div class="overlay">
+      <div class="bar"><button type="button">Submit triage</button></div>
+    </div>
+  </body>
+</html>

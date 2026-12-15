@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Triage list where the body is the scroller</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      /* The root never scrolls; the body is its own scroller under a fixed submit bar. */
+      html {
+        overflow: hidden;
+      }
+      body {
+        height: 100vh;
+        margin: 0;
+        overflow: auto;
+        font-family: system-ui, sans-serif;
+        color: #1b2630;
+        background: #f3f5f7;
+      }
+      .content {
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 0 20px 120px;
+      }
+      /* The intro fills the first screen, so the first row's text loads right behind the bar. */
+      .intro {
+        min-height: calc(100vh - 90px);
+        padding-top: 32px;
+      }
+      article {
+        margin-bottom: 14px;
+        padding: 12px 16px 16px;
+        background: #fff;
+        border: 1px solid #c9d3da;
+      }
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        font-size: 14px;
+        line-height: 20px;
+      }
+      article p {
+        margin: 6px 0 0;
+        font-size: 14px;
+        line-height: 20px;
+      }
+      .bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 96px;
+        background: #1b2630;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="content">
+      <section class="intro">
+        <h1>Findings to triage</h1>
+        <p>Pick a disposition for each finding, then submit the batch from the bar at the bottom.</p>
+      </section>
+      <div id="rows">
+        <article>
+          <div class="meta"><span>Finding F-01</span><span>Severity high</span><span>Owner platform</span></div>
+          <p>Retry storm on token refresh</p>
+        </article>
+        <article>
+          <div class="meta"><span>Finding F-02</span><span>Severity medium</span><span>Owner billing</span></div>
+          <p>Invoice export drops the currency</p>
+        </article>
+        <article>
+          <div class="meta"><span>Finding F-03</span><span>Severity low</span><span>Owner design</span></div>
+          <p>Empty state copy is out of date</p>
+        </article>
+        <article>
+          <div class="meta"><span>Finding F-04</span><span>Severity low</span><span>Owner search</span></div>
+          <p>Filter chips wrap on narrow screens</p>
+        </article>
+      </div>
+    </div>
+    <div class="bar" aria-hidden="true"></div>
+  </body>
+</html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Release notes reopened part way down</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        color: #1b2630;
+        background: #f3f5f7;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        height: 56px;
+        padding: 16px 24px;
+        background: #1b2630;
+        color: #fff;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 0 20px 150vh;
+      }
+      .lead {
+        height: 384px;
+        margin: 0;
+        padding-top: 24px;
+      }
+      main p {
+        margin: 0;
+        font-size: 16px;
+        line-height: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <header><strong>Release 4.2 notes</strong></header>
+    <main>
+      <p class="lead">Each note lists the area, the owner, and the change.</p>
+      <p>CSV exports keep the currency again.</p>
+      <p>Filter chips no longer wrap on narrow screens.</p>
+      <p>Push opt-in shows only once after an upgrade.</p>
+    </main>
+    <script>
+      // Stand in for a reviewer's restored position: Hilight replays the last scroll after each
+      // load, which leaves the first note under the sticky header until the reader scrolls back.
+      const restore = () => window.scrollTo(0, 420);
+      restore();
+      window.addEventListener("message", (event) => {
+        if (event.data && event.data.type === "lavish:restoreScroll") setTimeout(restore, 0);
+      });
+    </script>
+  </body>
+</html>

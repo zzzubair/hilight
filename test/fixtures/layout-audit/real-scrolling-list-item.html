@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Terms list item that scrolls its own text</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      /* The page never scrolls. The terms item scrolls its own text: its top padding is the strip
+         above the fixed bar, and its bottom padding is taller than the bar, so every line can be
+         scrolled up into that strip. */
+      body {
+        height: 100dvh;
+        margin: 0;
+        overflow: hidden;
+        font-family: system-ui, sans-serif;
+        color: #1b2630;
+        background: #f3f5f7;
+      }
+      main {
+        max-width: 560px;
+        margin: 0 auto;
+        padding-top: calc(100vh - 140px);
+      }
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        max-height: 140px;
+        overflow-y: auto;
+        padding: 24px 16px 136px;
+        font-size: 15px;
+        line-height: 20px;
+        background: #fff;
+      }
+      .bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 116px;
+        background: #1b2630;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <ul>
+        <li>
+          Data is kept for thirty days. Deletion requests finish within a week. Exports include every field. Audit logs
+          are kept for a year. Data stays in the region you pick. Backups are encrypted. Incidents are reported within
+          three days. Sub-processors are listed on the trust page. Support staff need your approval to view an account.
+          Either side may end the agreement with notice.
+        </li>
+      </ul>
+    </main>
+    <div class="bar" aria-hidden="true"></div>
+  </body>
+</html>

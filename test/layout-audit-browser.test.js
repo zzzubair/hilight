@@ -143,7 +143,7 @@ test(
       assert.equal(inbox.wrapHidden, expectedCount === 0, name);
       assert.match(poll, /status:\s*waiting/, `${name}: detection alone must never wake an agent`);
       assert.doesNotMatch(poll, /layout_warnings\[/, name);
-      return { inbox, poll, rules: warnings.map((warning) => warning.rule) };
+      return { inbox, poll, rules: warnings.map((warning) => warning.rule), found };
     }
 
     try {
@@ -181,6 +181,29 @@ test(
       assert.deepEqual(pinned.rules, ["overlapping-text", "overlapping-text"]);
       const locked = await audit("control-broken-locked-bar", "1285x900x1", 3200, 1);
       assert.deepEqual(locked.rules, ["overlapping-text"]);
+
+      // Scrolling only helps inside every box the text scrolls through, and only against a cover
+      // that really stays put. Each broken case here warned before pinned bars were exempted:
+      // a log already at its end with a composer over its newest row, a drawer pulled above the
+      // window over its first control, covers that move with their text (a fixed shade inside a
+      // transformed card, a sticky tag pinned only sideways), and covered text that a
+      // display: contents wrapper or a popup escaping its scroller used to hide from the check.
+      const stuck = await audit("control-broken-stuck-last-row", "1285x900x1", 3200, 1);
+      assert.match(stuck.found, /^overlapping-text .*p:nth-of-type\(20\)$/);
+      const drawer = await audit("control-broken-drawer-control", "1285x900x1", 3200, 1);
+      assert.match(drawer.found, /^viewport-unreachable-control .*button:nth-of-type\(1\)$/);
+      const moving = await audit("control-broken-moving-covers", "1285x900x1", 3200, 4);
+      assert.deepEqual(moving.rules, Array(4).fill("overlapping-text"));
+      // And the clean shapes that tripped it: an overlay layer whose only opaque part is a bottom
+      // bar, a zoomed preview pane, a chat that opens at its newest message, a paint-contained
+      // ticker, a body that is its own scroller, a sticky header after a restored scroll, and a
+      // list item that scrolls its own text.
+      for (const name of ["real-overlay-bar-and-panels", "real-body-scroller"]) {
+        await audit(name, "1285x900x1", 3200, 0);
+        await audit(name, "390x844x1,mobile,touch", 3200, 0);
+      }
+      await audit("real-restored-sticky-header", "1285x900x1", 3200, 0);
+      await audit("real-scrolling-list-item", "1285x900x1", 3200, 0);
 
       await audit("control-broken-overflow", "1440x1000x1", 3200, 0);
       await audit("control-broken-overflow", "390x844x1,mobile,touch", 3200, 1);
