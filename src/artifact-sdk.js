@@ -345,6 +345,21 @@ export function canScrollClearOfPinned({ top, bottom, levels, moving = Infinity,
   return minTop <= maxTop + epsilon && (minTop + height <= cover.top + epsilon || maxTop >= cover.bottom - epsilon);
 }
 
+// The part of a line that can ever show. A box that clips without scrolling cuts the line for
+// good, but only up to the first box that scrolls: a scroller's edge, the window's edge and any
+// clipping box outside them only hide the rest until the reader scrolls.
+export function permanentlyShownSpan({ top, bottom, levels }) {
+  let shownTop = Number(top);
+  let shownBottom = Number(bottom);
+  for (const level of levels || []) {
+    if (level.scrolls !== false) break;
+    if (level.clipsY === false) continue;
+    shownTop = Math.max(shownTop, Number(level.top));
+    shownBottom = Math.min(shownBottom, Number(level.bottom));
+  }
+  return { top: shownTop, bottom: shownBottom };
+}
+
 // The window rows, in where they are now, that scrolling can bring into view through every box.
 // Content outside it can never be shown, and a box with no height shows nothing at all.
 export function reachableScrollSpan(levels) {
@@ -2175,8 +2190,8 @@ export function createArtifactSdk(
       let totalSamples = 0;
       for (const fragment of textFragmentsForAudit(el)) {
         if (rectArea(fragment) < 16) continue;
-        // Only the part of the line that shows now can be judged; a box can be shorter than a line.
-        const line = { top: Math.max(fragment.top, paintBox.top), bottom: Math.min(fragment.bottom, paintBox.bottom) };
+        // A box can be shorter than its line and cut it for good; a scroller or the window cannot.
+        const line = permanentlyShownSpan({ top: fragment.top, bottom: fragment.bottom, levels });
         const clearOf = new Map();
         for (const point of fragmentSamplePoints(fragment)) {
           if (point.x < paintBox.left || point.y < paintBox.top) continue;

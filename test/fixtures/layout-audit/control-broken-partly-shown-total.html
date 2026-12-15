@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Invoice whose total stays partly behind the pay bar</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        font-size: 15px;
+        line-height: 20px;
+        color: #1b2630;
+        background: #f3f5f7;
+      }
+      /* The items fill the window less 5px, so the 20px total starts 5px above the window's bottom
+         edge and pokes out below it. */
+      .items {
+        height: calc(100vh - 5px);
+        padding: 36px 24px 0;
+      }
+      .row {
+        height: 20px;
+      }
+      .total {
+        height: 20px;
+        margin: 0;
+        padding: 0 24px;
+      }
+      /* 48px below the total: the page scrolls 63px, which lifts the total to 68px above the
+         window's bottom edge at most, so 16px of it never clears the 64px pay bar. */
+      main {
+        padding-bottom: 48px;
+      }
+      .paybar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 64px;
+        background: #1b2630;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="items">
+        <strong>Invoice 2041</strong>
+        <div class="row">Line item 01, consulting hours</div>
+        <div class="row">Line item 02, consulting hours</div>
+        <div class="row">Line item 03, consulting hours</div>
+        <div class="row">Line item 04, consulting hours</div>
+        <div class="row">Line item 05, consulting hours</div>
+        <div class="row">Line item 06, consulting hours</div>
+        <div class="row">Line item 07, consulting hours</div>
+        <div class="row">Line item 08, consulting hours</div>
+      </div>
+      <p class="total"><span>Total due</span> <span>1,284.00 GBP</span></p>
+    </main>
+    <div class="paybar" aria-hidden="true"></div>
+  </body>
+</html>

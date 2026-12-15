@@ -11,6 +11,7 @@ import {
   isModeToggleHotkeyEvent,
   isNativeInteractiveControl,
   isNearTotalOcclusion,
+  permanentlyShownSpan,
   reachableScrollSpan,
 } from "../src/artifact-sdk.js";
 
@@ -482,6 +483,37 @@ test("canScrollClearOfPinned ignores boxes that clip only sideways and lines tha
     canScrollClearOfPinned({ top: 20, bottom: 40, levels: [tiny, windowLevel(400, 0)], cover: header }),
     false,
   );
+});
+
+test("permanentlyShownSpan cuts a line only at boxes that clip it without scrolling", () => {
+  const line = { top: 100, bottom: 124 };
+  // A one-line title in a box slightly shorter than its line: the cut-off part never shows.
+  const shortBox = { top: 98, bottom: 118, clipsY: true, scrolls: false };
+  assert.deepEqual(permanentlyShownSpan({ ...line, levels: [shortBox, { ...windowLevel(0, 0), scrolls: true }] }), {
+    top: 100,
+    bottom: 118,
+  });
+  // A box that clips only sideways cuts nothing vertically; the short box outside it still does.
+  const sideways = { top: 104, bottom: 110, clipsY: false, scrolls: false };
+  assert.deepEqual(permanentlyShownSpan({ ...line, levels: [sideways, shortBox] }), { top: 100, bottom: 118 });
+  // A scroller's edge and the window's edge only hide the rest until the reader scrolls, and a
+  // clipping box outside a scroller does not move with the line, so none of them cut it.
+  const scroller = { top: 0, bottom: 110, clipsY: true, scrolls: true, up: 0, down: 300 };
+  const shell = { top: 0, bottom: 105, clipsY: true, scrolls: false };
+  assert.deepEqual(permanentlyShownSpan({ ...line, levels: [scroller, shell, windowLevel(0, 0)] }), line);
+  assert.deepEqual(permanentlyShownSpan({ ...line, levels: [windowLevel(0, 0)] }), line);
+  assert.deepEqual(permanentlyShownSpan({ ...line, levels: [] }), line);
+});
+
+test("a last row that pokes out above a fixed footer at full scroll is still covered", () => {
+  // A 20px invoice total at y=895 to 915 in a 900px window, 63px of scroll left, footer at 836 to
+  // 900. At full scroll the total sits at 832 to 852, so 16px of it stays behind the footer.
+  const page = { ...windowLevel(0, 63), scrolls: true };
+  const total = permanentlyShownSpan({ top: 895, bottom: 915, levels: [page] });
+  assert.equal(canScrollClearOfPinned({ ...total, levels: [page], cover: { top: 836, bottom: 900 } }), false);
+  // With 80px of scroll the whole line clears the footer.
+  const longer = { ...windowLevel(0, 80), scrolls: true };
+  assert.equal(canScrollClearOfPinned({ ...total, levels: [longer], cover: { top: 836, bottom: 900 } }), true);
 });
 
 test("reachableScrollSpan is the stretch of the page that scrolling can bring into view", () => {

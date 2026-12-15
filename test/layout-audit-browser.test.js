@@ -201,6 +201,10 @@ test(
         "overlapping-text html > body > main > p:nth-of-type(2)",
         "overlapping-text html > body > nav > p:nth-of-type(1)",
       ]);
+      // An invoice total that pokes out below the window, in two spans: full scroll lifts it only
+      // partly above the pay bar.
+      const total = await audit("control-broken-partly-shown-total", "1285x900x1", 3200, 1);
+      assert.match(total.found, /^overlapping-text .* > p(:nth-of-type\(1\))?$/);
       // And the clean shapes that tripped it: an overlay layer whose only opaque part is a bottom
       // bar, a zoomed preview pane, a chat that opens at its newest message, a paint-contained
       // ticker, a body that is its own scroller, a sticky header after a restored scroll, a list
