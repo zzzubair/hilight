@@ -442,6 +442,48 @@ test("canScrollClearOfPinned keeps a line inside every scroller it scrolls throu
   );
 });
 
+test("canScrollClearOfPinned moves the line against the cover only through boxes the cover does not move with", () => {
+  // A drawer fixed from y=-80 to 320, scrolled to its top, with a header stuck at y=0 to 56. The
+  // drawer's own scroll moves the line under the header, but only upward, out of the window.
+  const drawer = { top: -80, bottom: 320, up: 0, down: 400 };
+  const header = { top: 0, bottom: 56 };
+  const line = { top: 20, bottom: 40 };
+  const drawerLevels = [drawer, windowLevel(0, 0)];
+  assert.equal(canScrollClearOfPinned({ ...line, levels: drawerLevels, moving: 1, cover: header }), false);
+  // Scrolled part way down instead, the drawer can lower the line below the header.
+  const scrolled = [{ ...drawer, up: 200 }, windowLevel(0, 0)];
+  assert.equal(canScrollClearOfPinned({ ...line, levels: scrolled, moving: 1, cover: header }), true);
+
+  // An app shell's message list above a composer that is fixed to the shell, not the window: the
+  // list's own scroll lifts the row clear even though the page cannot move it.
+  const list = { top: 64, bottom: 804, up: 0, down: 300 };
+  const composer = { top: 740, bottom: 804 };
+  const row = { top: 760, bottom: 780 };
+  assert.equal(canScrollClearOfPinned({ ...row, levels: [list, windowLevel(0, 0)], moving: 1, cover: composer }), true);
+  // A cover that moves with every box around the line never comes off it.
+  assert.equal(
+    canScrollClearOfPinned({ ...row, levels: [list, windowLevel(0, 0)], moving: 0, cover: composer }),
+    false,
+  );
+});
+
+test("canScrollClearOfPinned ignores boxes that clip only sideways and lines that never fit a box", () => {
+  // A 4px-tall wrapper that clips only sideways lets its text run below it, so after a restored
+  // scroll the page can lower the line out from under a sticky header.
+  const sideways = { top: 10, bottom: 14, up: 0, down: 0, clipsY: false };
+  const header = { top: 0, bottom: 56 };
+  assert.equal(
+    canScrollClearOfPinned({ top: 20, bottom: 40, levels: [sideways, windowLevel(400, 0)], cover: header }),
+    true,
+  );
+  // A box shorter than the line never shows all of it, however far the page scrolls.
+  const tiny = { top: 10, bottom: 14, up: 0, down: 0 };
+  assert.equal(
+    canScrollClearOfPinned({ top: 20, bottom: 40, levels: [tiny, windowLevel(400, 0)], cover: header }),
+    false,
+  );
+});
+
 test("reachableScrollSpan is the stretch of the page that scrolling can bring into view", () => {
   // The page alone: its scroll range above and below the window.
   assert.deepEqual(reachableScrollSpan([windowLevel(120, 2000)]), { top: -120, bottom: 2900 });

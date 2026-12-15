@@ -303,20 +303,43 @@ export function isNearTotalOcclusion({ occludedSamples, totalSamples, minSamples
 // Scroll geometry for the layout audit. `levels` are the boxes around some content, innermost
 // first and ending with the window: each is the window rows it shows (`top` to `bottom`) and how
 // far it can still scroll toward its start (`up`, moving its content down) and its end (`down`),
-// all in window pixels. Scrolling a box moves everything inside it, including inner boxes.
+// all in window pixels. Scrolling a box moves everything inside it, including inner boxes. A box
+// with `clipsY: false` clips only sideways, so it never bounds where the content shows vertically.
 
-// A fixed or sticky cover stays put while the boxes inside it scroll, so it hides a line only if
-// no scroll position shows the whole line inside every box and clear of the cover. `levels` here
-// run from the line out to the box the cover is pinned to. Input that is not a number proves
-// nothing, so it fails open like the rest of the audit.
-export function canScrollClearOfPinned({ top, bottom, levels, cover, epsilon = 1 }) {
+// A fixed or sticky cover hides a line only if no scroll position shows the whole line inside
+// every box and clear of the cover. The first `moving` levels scroll the line without moving the
+// cover (all of them, the default, for a cover fixed to the window); the rest move both together,
+// so they only decide where the line can still be seen. Input that is not a number proves nothing,
+// so it fails open like the rest of the audit.
+export function canScrollClearOfPinned({ top, bottom, levels, moving = Infinity, cover, epsilon = 1 }) {
   const height = Number(bottom) - Number(top);
+  const all = levels || [];
+  // Where the line's top can sit against the cover.
   let minTop = Number(top);
   let maxTop = minTop;
-  for (const level of levels || []) {
-    minTop = Math.max(minTop - Math.max(0, Number(level.down)), Number(level.top));
-    maxTop = Math.min(maxTop + Math.max(0, Number(level.up)), Number(level.bottom) - height);
+  for (const level of all.slice(0, moving)) {
+    minTop -= Math.max(0, Number(level.down));
+    maxTop += Math.max(0, Number(level.up));
+    if (level.clipsY !== false) {
+      minTop = Math.max(minTop, Number(level.top));
+      maxTop = Math.min(maxTop, Number(level.bottom) - height);
+    }
+    if (minTop > maxTop + epsilon) return false;
   }
+  // Where the outer boxes can still show it, worked from the window inward.
+  let outerTop = -Infinity;
+  let outerBottom = Infinity;
+  for (const level of all.slice(moving).reverse()) {
+    if (level.clipsY !== false) {
+      outerTop = Math.max(outerTop, Number(level.top));
+      outerBottom = Math.min(outerBottom, Number(level.bottom) - height);
+    }
+    if (outerTop > outerBottom + epsilon) return false;
+    outerTop -= Math.max(0, Number(level.up));
+    outerBottom += Math.max(0, Number(level.down));
+  }
+  minTop = Math.max(minTop, outerTop);
+  maxTop = Math.min(maxTop, outerBottom);
   const values = [height, minTop, maxTop, Number(cover?.top), Number(cover?.bottom)];
   if (!values.every(Number.isFinite)) return true;
   return minTop <= maxTop + epsilon && (minTop + height <= cover.top + epsilon || maxTop >= cover.bottom - epsilon);
@@ -1591,14 +1614,21 @@ export function createArtifactSdk(
     return false;
   }
 
-  function paddingBoxRect(el) {
-    const rect = el.getBoundingClientRect();
+  // How much transforms scale `el`'s own pixels on screen.
+  function renderedScale(el, rect) {
+    const ratio = (rendered, own) => (own > 0 && rendered / own > 0 ? rendered / own : 1);
+    return { x: ratio(rect.width, el.offsetWidth), y: ratio(rect.height, el.offsetHeight) };
+  }
+
+  // Borders count in the element's own pixels, so a scaled element's borders are scaled too.
+  function paddingBoxRect(el, rect = el.getBoundingClientRect()) {
     const style = getComputedStyle(el);
+    const scale = renderedScale(el, rect);
     return {
-      left: rect.left + toPixelNumber(style.borderLeftWidth),
-      right: rect.right - toPixelNumber(style.borderRightWidth),
-      top: rect.top + toPixelNumber(style.borderTopWidth),
-      bottom: rect.bottom - toPixelNumber(style.borderBottomWidth),
+      left: rect.left + toPixelNumber(style.borderLeftWidth) * scale.x,
+      right: rect.right - toPixelNumber(style.borderRightWidth) * scale.x,
+      top: rect.top + toPixelNumber(style.borderTopWidth) * scale.y,
+      bottom: rect.bottom - toPixelNumber(style.borderBottomWidth) * scale.y,
     };
   }
 
@@ -1608,9 +1638,18 @@ export function createArtifactSdk(
     return style.overflowX !== "visible" || style.overflowY !== "visible";
   }
 
+  // Whether `node` makes a box that can clip or scroll. A display: contents element makes no box,
+  // and body's overflow belongs to the window unless the root element has overflow of its own.
+  // Both the scroll chain and sticky anchors use this, so they always agree on which boxes exist.
+  function hasOwnBox(node, style) {
+    return style.display !== "contents" && (node !== document.body || bodyHasOwnOverflow());
+  }
+
   function isScrollContainer(node, style) {
-    if (node === document.body && !bodyHasOwnOverflow()) return false;
-    return [style.overflowX, style.overflowY].some((value) => value !== "visible" && value !== "clip");
+    return (
+      hasOwnBox(node, style) &&
+      [style.overflowX, style.overflowY].some((value) => value !== "visible" && value !== "clip")
+    );
   }
 
   // Ancestors with these styles hold their fixed descendants, which then scroll along with them.
@@ -1628,62 +1667,58 @@ export function createArtifactSdk(
   // How far `node` can still scroll vertically, in window pixels. scrollTop counts in the box's own
   // pixels, so a scaled box moves its content further, and a column-reverse flex box starts at its
   // end with scrollTop running negative.
-  function ownScrollRange(node, style, rect) {
+  function ownScrollRange(node, style, scale) {
     if (style.overflowY !== "auto" && style.overflowY !== "scroll") return { up: 0, down: 0 };
     const span = Math.max(0, node.scrollHeight - node.clientHeight);
     const reversed = /flex/.test(style.display) && style.flexDirection === "column-reverse";
     const offset = Math.min(span, Math.max(0, reversed ? span + node.scrollTop : node.scrollTop));
-    const ratio = node.offsetHeight > 0 ? rect.height / node.offsetHeight : 1;
-    const scale = Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
-    return { up: offset * scale, down: (span - offset) * scale };
+    return { up: offset * scale.y, down: (span - offset) * scale.y };
   }
 
   // The boxes that clip `el` or scroll it, innermost first and ending with the window, in the shape
   // `canScrollClearOfPinned` and `reachableScrollSpan` take. `self` counts `el`'s own box. An
-  // absolutely positioned element skips the boxes between it and its containing block, and a fixed
-  // one stops the walk because nothing outside it scrolls it. With `stickyPins`, nothing outside a
-  // sticky element scrolls it either: text stuck under a cover stays there. Without it a sticky
-  // element scrolls like any other until it sticks, which is all reaching a control needs.
+  // absolutely positioned element skips the boxes between it and its containing block, and so does
+  // a fixed one held by a transformed or filtered ancestor; any other fixed element sits on the
+  // window, so nothing outside it scrolls it. With `stickyPins`, nothing outside a sticky element
+  // scrolls it either: text stuck under a cover stays there. Without it a sticky element scrolls
+  // like any other until it sticks, which is all reaching a control needs.
   function scrollChain(el, { self = false, stickyPins = false } = {}) {
     const levels = [];
-    const ownOverflow = bodyHasOwnOverflow();
     let pinned = false;
     let node = el;
-    let skipStatic = false;
+    let skipTo = null;
     while (node && node !== document.documentElement) {
       const style = getComputedStyle(node);
-      const holder = style.position !== "static" || holdsFixedDescendants(style);
-      if (skipStatic && !holder) {
+      const holds = holdsFixedDescendants(style);
+      const containing = skipTo === "holder" ? holds : holds || style.position !== "static";
+      if (skipTo && !containing) {
         node = node.parentElement;
         continue;
       }
-      skipStatic = false;
-      const counts = (node !== el || self) && style.display !== "contents" && (node !== document.body || ownOverflow);
+      skipTo = null;
       const contained = /\b(paint|strict|content)\b/.test(style.contain || "");
       const clipsX = contained || style.overflowX !== "visible";
       const clipsY = contained || style.overflowY !== "visible";
-      if (counts && (clipsX || clipsY)) {
+      if ((node !== el || self) && hasOwnBox(node, style) && (clipsX || clipsY)) {
         const rect = node.getBoundingClientRect();
         levels.push({
           node,
-          ...paddingBoxRect(node),
+          ...paddingBoxRect(node, rect),
           clipsX,
           clipsY,
           scrolls: style.overflowY === "auto" || style.overflowY === "scroll",
-          ...(pinned ? { up: 0, down: 0 } : ownScrollRange(node, style, rect)),
+          ...(pinned ? { up: 0, down: 0 } : ownScrollRange(node, style, renderedScale(node, rect))),
         });
       }
-      if (style.position === "fixed") {
-        pinned = true;
-        break;
-      }
+      if (style.position === "fixed") skipTo = "holder";
+      if (style.position === "absolute") skipTo = "containing block";
       if (stickyPins && style.position === "sticky") pinned = true;
-      if (style.position === "absolute") skipStatic = true;
       node = node.parentElement;
     }
+    if (skipTo === "holder") pinned = true;
     const root = document.scrollingElement || document.documentElement;
-    const rootOverflow = getComputedStyle(ownOverflow ? document.documentElement : document.body || root).overflowY;
-    const locked = pinned || rootOverflow === "hidden" || rootOverflow === "clip";
+    const rootStyle = getComputedStyle(bodyHasOwnOverflow() ? document.documentElement : document.body || root);
+    const locked = pinned || rootStyle.overflowY === "hidden" || rootStyle.overflowY === "clip";
     const scrollY = Math.max(0, Number(window.scrollY || window.pageYOffset || 0));
     const height = window.innerHeight || 0;
     levels.push({
@@ -2035,34 +2070,46 @@ export function createArtifactSdk(
     return box;
   }
 
-  // What a fixed or sticky element stays put against while content scrolls: null for the window,
-  // the scroll container a sticky element sticks in, or false when it moves with that content
-  // vertically after all (fixed inside a transformed box, sticky only to the left or right).
+  // The box a fixed or sticky cover moves with, or null when it stays put on the window. A sticky
+  // cover stays put while its own scroll container scrolls and moves with every box around that;
+  // a fixed cover held by a transformed or filtered ancestor moves with that ancestor, its scroll
+  // included. A sticky cover with no top or bottom inset only sticks sideways, so vertically it
+  // moves with whatever moves it, like any other content.
   function pinAnchor(pinned) {
     const style = getComputedStyle(pinned);
-    if (style.position === "sticky" && style.top === "auto" && style.bottom === "auto") return false;
+    const fixed = style.position === "fixed";
+    if (!fixed && style.top === "auto" && style.bottom === "auto") return { node: pinned, ownScroll: true };
     for (let node = pinned.parentElement; node && node !== document.documentElement; node = node.parentElement) {
       const nodeStyle = getComputedStyle(node);
-      if (style.position === "fixed" ? holdsFixedDescendants(nodeStyle) : isScrollContainer(node, nodeStyle)) {
-        return style.position === "fixed" ? false : node;
+      if (fixed ? holdsFixedDescendants(nodeStyle) : isScrollContainer(node, nodeStyle)) {
+        return { node, ownScroll: fixed };
       }
     }
     return null;
   }
 
-  // A pinned cover hides a line only if no scroll of the boxes between the line and the cover's
-  // anchor shows the whole line clear of it. A cover pinned in a box the line is not inside, or one
-  // that moves with the line, always counts.
-  function scrollsClearOfCover(line, levels, cover, anchor) {
-    if (anchor === false) return false;
-    const end = anchor === null ? levels.length : levels.findIndex((level) => level.node === anchor) + 1;
-    if (end === 0) return false;
-    return canScrollClearOfPinned({
-      top: line.top,
-      bottom: line.bottom,
-      levels: levels.slice(0, end),
-      cover: cover.getBoundingClientRect(),
-    });
+  // How many of `levels`, innermost first, scroll the text without moving the cover. They always
+  // come first, because every box around one that moves the cover's anchor moves it too.
+  function levelsMovingPast(levels, anchor) {
+    if (!anchor) return levels.length;
+    const movesCover = (level) =>
+      level.node === null || (level.node === anchor.node ? anchor.ownScroll : level.node.contains(anchor.node));
+    let count = 0;
+    while (count < levels.length && !movesCover(levels[count])) count += 1;
+    return count;
+  }
+
+  // The rows a pinned cover hides: every opaque box from the one hit up to the pinned element, since
+  // a button on an opaque bar leaves text covered by the bar wherever the button is not.
+  function coverExtent(surface, pinned) {
+    const extent = { top: Infinity, bottom: -Infinity };
+    for (let node = surface; node; node = node === pinned ? null : node.parentElement) {
+      if (!backgroundIsOpaque(node)) continue;
+      const rect = node.getBoundingClientRect();
+      extent.top = Math.min(extent.top, rect.top);
+      extent.bottom = Math.max(extent.bottom, rect.bottom);
+    }
+    return extent;
   }
 
   function opaqueSiblingBlocker(el, point, animationTargets) {
@@ -2128,6 +2175,8 @@ export function createArtifactSdk(
       let totalSamples = 0;
       for (const fragment of textFragmentsForAudit(el)) {
         if (rectArea(fragment) < 16) continue;
+        // Only the part of the line that shows now can be judged; a box can be shorter than a line.
+        const line = { top: Math.max(fragment.top, paintBox.top), bottom: Math.min(fragment.bottom, paintBox.bottom) };
         const clearOf = new Map();
         for (const point of fragmentSamplePoints(fragment)) {
           if (point.x < paintBox.left || point.y < paintBox.top) continue;
@@ -2138,8 +2187,13 @@ export function createArtifactSdk(
           if (blocker.pinned) {
             if (!anchors.has(blocker.pinned)) anchors.set(blocker.pinned, pinAnchor(blocker.pinned));
             if (!clearOf.has(blocker.surface)) {
-              const anchor = anchors.get(blocker.pinned);
-              clearOf.set(blocker.surface, scrollsClearOfCover(fragment, levels, blocker.surface, anchor));
+              const clear = canScrollClearOfPinned({
+                ...line,
+                levels,
+                moving: levelsMovingPast(levels, anchors.get(blocker.pinned)),
+                cover: coverExtent(blocker.surface, blocker.pinned),
+              });
+              clearOf.set(blocker.surface, clear);
             }
             if (clearOf.get(blocker.surface)) continue;
           }

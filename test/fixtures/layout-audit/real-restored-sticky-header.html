@@ -57,5 +57,34 @@
         if (event.data && event.data.type === "lavish:restoreScroll") setTimeout(restore, 0);
       });
     </script>
+    <script>
+      // Tripwire: if the first note is not under the header when audited, show a control the audit always reports, so a clean
+      // result cannot come from a page that drifted out of shape.
+      function under(selector, cover) {
+        const rect = document.querySelector(selector).getBoundingClientRect();
+        return Boolean(document.elementFromPoint(rect.left + 20, rect.top + 10)?.closest(cover));
+      }
+      function exercised() {
+        return under("main p:nth-of-type(2)", "header");
+      }
+      function check() {
+        const wire = document.getElementById("shape-not-exercised");
+        let ok = false;
+        try {
+          ok = exercised();
+        } catch {
+          // A missing element means the page no longer has the shape it tests.
+        }
+        if (ok) wire?.remove();
+        else if (!wire) {
+          document.body.insertAdjacentHTML(
+            "beforeend",
+            '<button id="shape-not-exercised" style="position:fixed;top:8px;left:-400px;width:200px">Shape not exercised</button>',
+          );
+        }
+      }
+      addEventListener("load", () => requestAnimationFrame(check));
+      addEventListener("scroll", () => requestAnimationFrame(check), true);
+    </script>
   </body>
 </html>

@@ -194,16 +194,27 @@ test(
       assert.match(drawer.found, /^viewport-unreachable-control .*button:nth-of-type\(1\)$/);
       const moving = await audit("control-broken-moving-covers", "1285x900x1", 3200, 4);
       assert.deepEqual(moving.rules, Array(4).fill("overlapping-text"));
+      // The last item of a finished list under a button on an opaque bar, and a drawer line under
+      // a header stuck at the window's top edge: no scroll shows either inside the window.
+      const edges = await audit("control-broken-pinned-edges", "1285x900x1", 3200, 2);
+      assert.deepEqual(edges.found.split("\n").sort(), [
+        "overlapping-text html > body > main > p:nth-of-type(2)",
+        "overlapping-text html > body > nav > p:nth-of-type(1)",
+      ]);
       // And the clean shapes that tripped it: an overlay layer whose only opaque part is a bottom
       // bar, a zoomed preview pane, a chat that opens at its newest message, a paint-contained
-      // ticker, a body that is its own scroller, a sticky header after a restored scroll, and a
-      // list item that scrolls its own text.
-      for (const name of ["real-overlay-bar-and-panels", "real-body-scroller"]) {
+      // ticker, a body that is its own scroller, a sticky header after a restored scroll, a list
+      // item that scrolls its own text, a chat shell and a card whose "fixed" bars ride on a
+      // transform, a sticky header inside a display: contents wrapper, text that a sideways-only
+      // clip lets run on, and a scaled pane with a button flush against its border. Each of these
+      // pages adds a control the audit always reports if its shape is not on screen.
+      for (const name of ["real-overlay-bar-and-panels", "real-body-scroller", "real-transformed-shells"]) {
         await audit(name, "1285x900x1", 3200, 0);
         await audit(name, "390x844x1,mobile,touch", 3200, 0);
       }
-      await audit("real-restored-sticky-header", "1285x900x1", 3200, 0);
-      await audit("real-scrolling-list-item", "1285x900x1", 3200, 0);
+      for (const name of ["real-restored-sticky-header", "real-scrolling-list-item", "real-sticky-and-scaled-edges"]) {
+        await audit(name, "1285x900x1", 3200, 0);
+      }
 
       await audit("control-broken-overflow", "1440x1000x1", 3200, 0);
       await audit("control-broken-overflow", "390x844x1,mobile,touch", 3200, 1);

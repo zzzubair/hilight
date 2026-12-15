@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Support inbox with a composited chat shell</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 24px 16px;
+        font-family: system-ui, sans-serif;
+        color: #1b2630;
+        background: #f3f5f7;
+      }
+      /* translateZ(0) makes the shell the containing block of its "fixed" composer, so the
+         composer sits on the shell's bottom edge and scrolls with the page, not the window. */
+      .shell {
+        max-width: 640px;
+        height: 600px;
+        transform: translateZ(0);
+        background: #fff;
+      }
+      .list {
+        height: 100%;
+        overflow-y: auto;
+        /* Room for the composer, so the newest message scrolls clear of it. */
+        padding: 8px 16px 96px;
+      }
+      .list p {
+        height: 40px;
+        margin: 0;
+        padding: 10px 0;
+        font-size: 15px;
+        line-height: 20px;
+      }
+      .composer {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 80px;
+        background: #1b2630;
+      }
+      .gap {
+        height: 1600px;
+      }
+      /* Further down, a card that also composites, with its own "fixed" toolbar along its bottom. */
+      .card {
+        max-width: 640px;
+        height: 220px;
+        padding: 16px;
+        transform: translateZ(0);
+        background: #fff;
+      }
+      .card p {
+        margin: 0;
+      }
+      .toolbar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 56px;
+        padding: 8px 16px;
+        background: #e4e9ee;
+      }
+      .toolbar button {
+        height: 40px;
+        padding: 0 16px;
+        font: inherit;
+      }
+      .tail {
+        height: 900px;
+      }
+    </style>
+  </head>
+  <body>
+    <section class="shell">
+      <div class="list" id="list"></div>
+      <div class="composer" aria-hidden="true"></div>
+    </section>
+    <div class="gap"></div>
+    <section class="card">
+      <p>Ticket 4821 is waiting on the customer.</p>
+      <div class="toolbar"><button type="button">Reopen ticket</button></div>
+    </section>
+    <div class="tail"></div>
+    <script>
+      const topics = ["Refund status", "Login loop", "Invoice copy", "Export stuck", "Plan change", "Card declined"];
+      document.getElementById("list").innerHTML = Array.from(
+        { length: 24 },
+        (_, index) => `<p>${topics[index % topics.length]}, message ${index + 1}</p>`,
+      ).join("");
+
+      // Tripwire: if this page no longer has a message under the composer and a toolbar button
+      // below the window when audited, show a control the audit always reports, so a clean
+      // result cannot come from a page that drifted out of shape.
+      function exercised() {
+        const row = document.querySelectorAll(".list p")[13].getBoundingClientRect();
+        const under = document.elementFromPoint(row.left + 40, row.top + row.height / 2);
+        const button = document.querySelector(".toolbar button").getBoundingClientRect();
+        return Boolean(under?.closest(".composer")) && button.top > window.innerHeight;
+      }
+      function check() {
+        const wire = document.getElementById("shape-not-exercised");
+        let ok = false;
+        try {
+          ok = exercised();
+        } catch {
+          // A missing element means the page no longer has the shape it tests.
+        }
+        if (ok) wire?.remove();
+        else if (!wire) {
+          document.body.insertAdjacentHTML(
+            "beforeend",
+            '<button id="shape-not-exercised" style="position:fixed;top:8px;left:-400px;width:200px">Shape not exercised</button>',
+          );
+        }
+      }
+      addEventListener("load", () => requestAnimationFrame(check));
+      addEventListener("scroll", () => requestAnimationFrame(check), true);
+    </script>
+  </body>
+</html>

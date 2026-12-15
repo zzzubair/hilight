@@ -84,5 +84,34 @@
       </div>
     </div>
     <div class="bar" aria-hidden="true"></div>
+    <script>
+      // Tripwire: if the first row is not behind the bar when audited, show a control the audit always reports, so a clean
+      // result cannot come from a page that drifted out of shape.
+      function under(selector, cover) {
+        const rect = document.querySelector(selector).getBoundingClientRect();
+        return Boolean(document.elementFromPoint(rect.left + 20, rect.top + 10)?.closest(cover));
+      }
+      function exercised() {
+        return under("#rows article p", ".bar");
+      }
+      function check() {
+        const wire = document.getElementById("shape-not-exercised");
+        let ok = false;
+        try {
+          ok = exercised();
+        } catch {
+          // A missing element means the page no longer has the shape it tests.
+        }
+        if (ok) wire?.remove();
+        else if (!wire) {
+          document.body.insertAdjacentHTML(
+            "beforeend",
+            '<button id="shape-not-exercised" style="position:fixed;top:8px;left:-400px;width:200px">Shape not exercised</button>',
+          );
+        }
+      }
+      addEventListener("load", () => requestAnimationFrame(check));
+      addEventListener("scroll", () => requestAnimationFrame(check), true);
+    </script>
   </body>
 </html>
