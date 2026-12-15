@@ -300,6 +300,29 @@ export function isNearTotalOcclusion({ occludedSamples, totalSamples, minSamples
   return Number.isFinite(occluded) && Number.isFinite(total) && total >= minSamples && occluded / total >= minRatio;
 }
 
+// A fixed or sticky element stays put while the text under it scrolls, so it covers that text only
+// if the reader cannot scroll the text out from under it. Scrolling down by up to `scrollDown`
+// lifts a point that far, and scrolling up by up to `scrollUp` lowers it; the point is readable
+// when one of those positions is inside the view and outside the pinned element. Input that is
+// not a number proves nothing, so it fails open like the rest of the audit.
+export function canScrollClearOfPinned({
+  y,
+  pinnedTop,
+  pinnedBottom,
+  viewTop,
+  viewBottom,
+  scrollUp,
+  scrollDown,
+  epsilon = 1,
+}) {
+  const values = [y, pinnedTop, pinnedBottom, viewTop, viewBottom, scrollUp, scrollDown].map(Number);
+  if (!values.every(Number.isFinite)) return true;
+  const [point, top, bottom, viewStart, viewEnd, up, down] = values;
+  const highest = Math.max(viewStart, point - Math.max(0, down));
+  const lowest = Math.min(viewEnd, point + Math.max(0, up));
+  return highest <= lowest && (highest < top - epsilon || lowest > bottom + epsilon);
+}
+
 /**
  * Whether a picked/dropped/pasted file is within the client-side byte limit, and
  * the message to show if not. Returns "" when the file is acceptable.
@@ -1572,6 +1595,15 @@ export function createArtifactSdk(
     return false;
   }
 
+  function nearestVerticalScroller(el) {
+    let node = el?.parentElement;
+    while (node && node !== document.body && node !== document.documentElement) {
+      if (isIntentionalVerticalScroller(node)) return node;
+      node = node.parentElement;
+    }
+    return null;
+  }
+
   function rootVerticalScrollLocked() {
     const values = [document.documentElement, document.body]
       .filter(Boolean)
@@ -1863,19 +1895,22 @@ export function createArtifactSdk(
     const style = getComputedStyle(el);
     const fixedToViewport = style.position === "fixed" || style.position === "sticky";
     const lockedToViewport = rootVerticalScrollLocked() && !hasReachableVerticalScrollerAncestor(el);
-    const scrollY = Number(window.scrollY || window.pageYOffset || 0);
-    const verticalRect =
-      fixedToViewport || lockedToViewport
-        ? rect
-        : {
-            top: rect.top + scrollY,
-            bottom: rect.bottom + scrollY,
-            height: rect.height,
-          };
-    const verticalBoundary =
-      fixedToViewport || lockedToViewport
-        ? { top: 0, bottom: window.innerHeight || 0 }
-        : { top: 0, bottom: document.documentElement.scrollHeight };
+    let verticalRect = rect;
+    let verticalBoundary = { top: 0, bottom: window.innerHeight || 0 };
+    if (!fixedToViewport && !lockedToViewport) {
+      const scroller = nearestVerticalScroller(el);
+      if (scroller) {
+        // The document's height never includes a scroller's content, so a control inside one is
+        // measured against that scroller's own scroll range.
+        const top = rect.top - paddingBoxRect(scroller).top + scroller.scrollTop;
+        verticalRect = { top, bottom: top + rect.height, height: rect.height };
+        verticalBoundary = { top: 0, bottom: scroller.scrollHeight };
+      } else {
+        const scrollY = Number(window.scrollY || window.pageYOffset || 0);
+        verticalRect = { top: rect.top + scrollY, bottom: rect.bottom + scrollY, height: rect.height };
+        verticalBoundary = { top: 0, bottom: document.documentElement.scrollHeight };
+      }
+    }
     const vertical = classifyMaterialRectEscape({
       rect: verticalRect,
       boundary: verticalBoundary,
@@ -1919,6 +1954,74 @@ export function createArtifactSdk(
     return opacity;
   }
 
+  function isPinnedPosition(el) {
+    const position = getComputedStyle(el).position;
+    return position === "fixed" || position === "sticky";
+  }
+
+  // The part of the window where `el`'s text can paint. Outside the padding box of a clipping or
+  // scrolling ancestor the text is simply not painted, so nothing there covers it. Ancestors above a
+  // fixed element do not clip it.
+  function textPaintBox(el, viewportWidth) {
+    const box = { left: 0, top: 0, right: viewportWidth, bottom: window.innerHeight || 0 };
+    let node = el;
+    while (node && node !== document.body && node !== document.documentElement) {
+      const style = getComputedStyle(node);
+      if (style.overflowX !== "visible" || style.overflowY !== "visible") {
+        const clip = paddingBoxRect(node);
+        if (style.overflowX !== "visible") {
+          box.left = Math.max(box.left, clip.left);
+          box.right = Math.min(box.right, clip.right);
+        }
+        if (style.overflowY !== "visible") {
+          box.top = Math.max(box.top, clip.top);
+          box.bottom = Math.min(box.bottom, clip.bottom);
+        }
+      }
+      if (style.position === "fixed") break;
+      node = node.parentElement;
+    }
+    return box;
+  }
+
+  // How far the reader can still move `el` up (`down`) or down (`up`) in the window by scrolling:
+  // the unused range of every scroller around it up to its first fixed or sticky ancestor, plus
+  // the page's own when nothing pins it. Pinned text only moves inside its own pinned box.
+  function verticalScrollRangeAround(el) {
+    const range = { up: 0, down: 0 };
+    let node = el.parentElement;
+    while (node && node !== document.body && node !== document.documentElement) {
+      if (isIntentionalVerticalScroller(node)) {
+        range.up += node.scrollTop;
+        range.down += Math.max(0, node.scrollHeight - node.clientHeight - node.scrollTop);
+      }
+      if (isPinnedPosition(node)) return range;
+      node = node.parentElement;
+    }
+    if (!rootVerticalScrollLocked()) {
+      const scrollY = Number(window.scrollY || window.pageYOffset || 0);
+      const root = document.scrollingElement || document.documentElement;
+      range.up += scrollY;
+      range.down += Math.max(0, root.scrollHeight - (window.innerHeight || 0) - scrollY);
+    }
+    return range;
+  }
+
+  // A cover pinned with fixed or sticky only hides text the reader cannot scroll out from under it.
+  function scrollsClearOfPinnedCover(el, pinned, point) {
+    const cover = pinned.getBoundingClientRect();
+    const range = verticalScrollRangeAround(el);
+    return canScrollClearOfPinned({
+      y: point.y,
+      pinnedTop: cover.top,
+      pinnedBottom: cover.bottom,
+      viewTop: 0,
+      viewBottom: window.innerHeight || 0,
+      scrollUp: range.up,
+      scrollDown: range.down,
+    });
+  }
+
   function opaqueSiblingBlocker(el, point, animationTargets) {
     const top = document.elementFromPoint(point.x, point.y);
     if (!(top instanceof Element) || top === el || el.contains(top) || top.contains(el) || isLavishUi(top)) return null;
@@ -1932,11 +2035,16 @@ export function createArtifactSdk(
 
     let node = top;
     let foundOpaqueSurface = false;
+    // The first fixed or sticky element at or above the opaque surface: the cover moves with it.
+    let pinned = null;
     while (node && node !== document.body && node !== document.documentElement) {
       if (isAnimationAssociatedWithElement(node, animationTargets)) return null;
       if (backgroundIsOpaque(node)) foundOpaqueSurface = true;
+      if (foundOpaqueSurface && !pinned && isPinnedPosition(node)) pinned = node;
       const siblingOf = targetAncestors.find((target) => target.parentElement === node.parentElement);
-      if (siblingOf && foundOpaqueSurface && effectiveOpacityTo(top, node.parentElement) >= 0.95) return node;
+      if (siblingOf && foundOpaqueSurface && effectiveOpacityTo(top, node.parentElement) >= 0.95) {
+        return pinned && scrollsClearOfPinnedCover(el, pinned, point) ? null : node;
+      }
       node = node.parentElement;
     }
     return null;
@@ -1970,11 +2078,13 @@ export function createArtifactSdk(
     for (const el of candidates) {
       if (failedRoots.some((root) => root.contains(el))) continue;
       const blockers = new Map();
+      const paintBox = textPaintBox(el, viewportWidth);
       let totalSamples = 0;
       for (const fragment of textFragmentsForAudit(el)) {
         if (rectArea(fragment) < 16) continue;
         for (const point of fragmentSamplePoints(fragment)) {
-          if (point.x < 0 || point.y < 0 || point.x > viewportWidth || point.y > window.innerHeight) continue;
+          if (point.x < paintBox.left || point.y < paintBox.top) continue;
+          if (point.x > paintBox.right || point.y > paintBox.bottom) continue;
           totalSamples += 1;
           const blocker = opaqueSiblingBlocker(el, point, animationTargets);
           if (blocker) blockers.set(blocker, (blockers.get(blocker) || 0) + 1);

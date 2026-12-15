@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Triage list with a fixed submit bar</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        color: #1b2630;
+        background: #f3f5f7;
+      }
+      .content {
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 0 20px 120px;
+      }
+      /* The intro fills the first screen, so the first row's text loads right behind the bar. */
+      .intro {
+        min-height: calc(100vh - 90px);
+        padding-top: 32px;
+      }
+      article {
+        margin-bottom: 14px;
+        padding: 12px 16px 16px;
+        background: #fff;
+        border: 1px solid #c9d3da;
+      }
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        font-size: 14px;
+        line-height: 20px;
+      }
+      article p {
+        margin: 6px 0 0;
+        font-size: 14px;
+        line-height: 20px;
+      }
+      .bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 96px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 0 24px;
+        background: #1b2630;
+      }
+      .bar button {
+        font: inherit;
+        padding: 10px 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="content">
+      <section class="intro">
+        <h1>Findings to triage</h1>
+        <p>Pick a disposition for each finding, then submit the batch from the bar at the bottom.</p>
+      </section>
+      <div id="rows">
+        <article>
+          <div>
+            <div class="meta">
+              <span>Finding F-01</span><span>Severity high</span><span>Owner platform</span><span>Status open</span>
+            </div>
+          </div>
+          <p>Retry storm on token refresh</p>
+        </article>
+        <article>
+          <div>
+            <div class="meta">
+              <span>Finding F-02</span><span>Severity medium</span><span>Owner billing</span><span>Status open</span>
+            </div>
+          </div>
+          <p>Invoice export drops the currency</p>
+        </article>
+        <article>
+          <div>
+            <div class="meta">
+              <span>Finding F-03</span><span>Severity low</span><span>Owner design</span><span>Status open</span>
+            </div>
+          </div>
+          <p>Empty state copy is out of date</p>
+        </article>
+        <article>
+          <div>
+            <div class="meta">
+              <span>Finding F-04</span><span>Severity low</span><span>Owner search</span><span>Status open</span>
+            </div>
+          </div>
+          <p>Filter chips wrap on narrow screens</p>
+        </article>
+        <article>
+          <div>
+            <div class="meta">
+              <span>Finding F-05</span><span>Severity medium</span><span>Owner mobile</span><span>Status open</span>
+            </div>
+          </div>
+          <p>Push opt-in shows twice after upgrade</p>
+        </article>
+      </div>
+    </div>
+    <div class="bar"><button type="button">Submit triage</button></div>
+  </body>
+</html>

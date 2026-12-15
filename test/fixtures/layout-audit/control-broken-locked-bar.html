@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Fixed bar over a page that cannot scroll</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      /* The page is locked to the window, so nothing can scroll the last line out from under the bar. */
+      body {
+        margin: 0;
+        height: 100dvh;
+        overflow: hidden;
+        font-family: system-ui, sans-serif;
+        color: #1b2630;
+        background: #f3f5f7;
+      }
+      main {
+        width: min(620px, calc(100% - 32px));
+        margin: 0 auto;
+        padding-top: calc(100vh - 80px);
+      }
+      main p {
+        margin: 0;
+        font-size: 16px;
+        line-height: 24px;
+      }
+      .bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 96px;
+        background: #1b2630;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p>Approve the recovery request on your phone.</p>
+      <p style="margin-top: 50vh">This line sits below the window, where the locked page cannot reach.</p>
+    </main>
+    <div class="bar" aria-hidden="true"></div>
+  </body>
+</html>

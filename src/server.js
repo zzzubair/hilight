@@ -23,6 +23,7 @@ import {
   isNativeInteractiveControl,
   uniqueElementSelector,
   isNearTotalOcclusion,
+  canScrollClearOfPinned,
   isTrustedAttachmentResult,
   attachmentSizeError,
   acceptedImageTypes,
@@ -3679,6 +3680,7 @@ const classifyMaterialRectEscape=${classifyMaterialRectEscape.toString()};
 const isMaterialPageOverflow=${isMaterialPageOverflow.toString()};
 const findStableLayoutFindings=${findStableLayoutFindings.toString()};
 const isNearTotalOcclusion=${isNearTotalOcclusion.toString()};
+const canScrollClearOfPinned=${canScrollClearOfPinned.toString()};
 const attachmentSizeError=${attachmentSizeError.toString()};
 const classifyAttachmentBatch=${classifyAttachmentBatch.toString()};
 const partitionDroppedFiles=${partitionDroppedFiles.toString()};

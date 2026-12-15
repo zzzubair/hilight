@@ -1208,6 +1208,8 @@ test("artifact SDK reports only near-total occlusion by an opaque sibling", () =
   assert.match(js, /isDiagramLayoutElement/);
   assert.match(js, /isNearTotalOcclusion/);
   assert.match(js, /minRatio = 0\.9/);
+  // Pinned bars and scroll clipping are judged in the page, so the pure helper must ship with it.
+  assert.match(js, /const canScrollClearOfPinned=function canScrollClearOfPinned\(/);
 });
 
 test("artifact SDK reports its scroll position and restores it on request", () => {

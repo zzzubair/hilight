@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Release notes with sticky header and footer</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        color: #1b2630;
+        background: #f3f5f7;
+      }
+      header,
+      footer {
+        position: sticky;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        padding: 0 24px;
+        background: #1b2630;
+        color: #fff;
+      }
+      header {
+        top: 0;
+        height: 56px;
+      }
+      footer {
+        bottom: 0;
+        height: 96px;
+        justify-content: flex-end;
+      }
+      main {
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 0 20px 24px;
+      }
+      /* The summary fills the first screen, so the first note loads right behind the footer. */
+      .summary {
+        min-height: calc(100vh - 146px);
+        padding-top: 24px;
+      }
+      section.note {
+        margin-bottom: 14px;
+        padding: 12px 16px 16px;
+        background: #fff;
+        border: 1px solid #c9d3da;
+      }
+      .note p {
+        margin: 6px 0 0;
+        font-size: 14px;
+        line-height: 20px;
+      }
+      .note .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        font-size: 14px;
+        line-height: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <header><strong>Release 4.2 notes</strong></header>
+    <main>
+      <section class="summary">
+        <h1>What changed in 4.2</h1>
+        <p>Each note lists the area, the owner, and the change.</p>
+      </section>
+      <section class="note">
+        <div class="meta"><span>Area: exports</span><span>Owner: billing</span></div>
+        <p>CSV exports keep the currency</p>
+      </section>
+      <section class="note">
+        <div class="meta"><span>Area: search</span><span>Owner: discovery</span></div>
+        <p>Filter chips no longer wrap</p>
+      </section>
+      <section class="note">
+        <div class="meta"><span>Area: mobile</span><span>Owner: apps team</span></div>
+        <p>Push opt-in shows only once</p>
+      </section>
+      <section class="note">
+        <div class="meta"><span>Area: sign-in</span><span>Owner: identity</span></div>
+        <p>Token refresh backs off on errors</p>
+      </section>
+    </main>
+    <footer><span>Read through before tagging the release</span></footer>
+  </body>
+</html>

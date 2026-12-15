@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  canScrollClearOfPinned,
   classifyMaterialRectEscape,
   classifySevereTextOverflow,
   deriveLavishQueueKey,
@@ -366,6 +367,38 @@ test("isNearTotalOcclusion requires enough samples and at least ninety percent c
   assert.equal(isNearTotalOcclusion({ occludedSamples: 9, totalSamples: 10 }), true);
   assert.equal(isNearTotalOcclusion({ occludedSamples: 8, totalSamples: 10 }), false);
   assert.equal(isNearTotalOcclusion({ occludedSamples: 4, totalSamples: 4 }), false);
+});
+
+test("canScrollClearOfPinned clears only text the reader can scroll out from under a pinned element", () => {
+  const bottomBar = { pinnedTop: 804, pinnedBottom: 900, viewTop: 0, viewBottom: 900 };
+  // A long page: scrolling down lifts the row above a fixed bottom bar.
+  assert.equal(canScrollClearOfPinned({ ...bottomBar, y: 840, scrollUp: 0, scrollDown: 1200 }), true);
+  // A page that cannot scroll leaves the row under the bar.
+  assert.equal(canScrollClearOfPinned({ ...bottomBar, y: 840, scrollUp: 0, scrollDown: 0 }), false);
+  // A page that scrolls, but not far enough to lift the row above the bar.
+  assert.equal(canScrollClearOfPinned({ ...bottomBar, y: 880, scrollUp: 0, scrollDown: 30 }), false);
+  // Scrolled to the end: the row can only move down and out of the window, so it stays covered.
+  assert.equal(canScrollClearOfPinned({ ...bottomBar, y: 840, scrollUp: 2000, scrollDown: 0 }), false);
+
+  // A sticky header after a restored scroll: scrolling back up lowers the text below it.
+  const header = { pinnedTop: 0, pinnedBottom: 56, viewTop: 0, viewBottom: 900 };
+  assert.equal(canScrollClearOfPinned({ ...header, y: 30, scrollUp: 400, scrollDown: 0 }), true);
+  // At the top of the page there is nothing to scroll back to.
+  assert.equal(canScrollClearOfPinned({ ...header, y: 30, scrollUp: 0, scrollDown: 400 }), false);
+
+  // A pinned layer over the whole window can never be scrolled clear.
+  assert.equal(
+    canScrollClearOfPinned({
+      y: 400,
+      pinnedTop: 0,
+      pinnedBottom: 900,
+      viewTop: 0,
+      viewBottom: 900,
+      scrollUp: 500,
+      scrollDown: 500,
+    }),
+    false,
+  );
 });
 
 test("isModeToggleHotkeyEvent matches Cmd/Ctrl+I regardless of case", () => {
