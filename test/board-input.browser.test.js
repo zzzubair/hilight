@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
-import { chromePath, serveFixture } from "./fixtures/browser-fixture.js";
+import { HEADLESS_FLAGS, chromePath, sendCdp, serveFixture } from "./fixtures/browser-fixture.js";
 
 // Real Chrome, real Excalidraw, trusted input: every wheel, pinch, drag and key below goes through
 // the DevTools protocol's Input domain, the same path as a hardware event, never a synthetic DOM
@@ -35,9 +35,7 @@ class Cdp {
 
   /** @param {string} method @param {Record<string, unknown>} [params] */
   send(method, params = {}) {
-    const id = ++this.nextId;
-    this.socket.send(JSON.stringify({ id, method, params }));
-    return new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
+    return sendCdp(this.socket, this.pending, { id: ++this.nextId, method, params });
   }
 
   /** @param {string} expression */
@@ -68,10 +66,7 @@ async function openBrowser(chrome, url, profile, { width = WIDTH, height = HEIGH
   const child = spawn(
     chrome,
     [
-      "--headless=new",
-      "--no-sandbox",
-      "--disable-gpu",
-      "--disable-dev-shm-usage",
+      ...HEADLESS_FLAGS,
       "--hide-scrollbars",
       "--no-first-run",
       "--remote-debugging-port=0",

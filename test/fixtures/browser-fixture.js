@@ -10,6 +10,48 @@ import * as esbuild from "esbuild";
 
 const projectRoot = fileURLToPath(new URL("../..", import.meta.url));
 
+// Every launch needs --password-store=basic: on a Linux desktop session whose keyring is locked
+// (a server nobody logged in to), Chrome otherwise waits for the unlock prompt and never answers a
+// single http:// request, while about:blank and file:// still load.
+export const HEADLESS_FLAGS = [
+  "--headless=new",
+  "--no-sandbox",
+  "--disable-gpu",
+  "--disable-dev-shm-usage",
+  "--password-store=basic",
+];
+
+// A DevTools command that never answers would leave the test's cleanup unreached, Chrome running
+// and its socket holding the test process open, so `node --test` would never finish.
+const CDP_COMMAND_TIMEOUT_MS = 30_000;
+
+/**
+ * Sends one DevTools command and settles within CDP_COMMAND_TIMEOUT_MS.
+ * @param {WebSocket} socket
+ * @param {Map<number, { resolve: (value: any) => void, reject: (error: Error) => void }>} pending
+ * @param {{ id: number, method: string, params: Record<string, unknown>, sessionId?: string }} command
+ * @returns {Promise<any>}
+ */
+export function sendCdp(socket, pending, command) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pending.delete(command.id);
+      reject(new Error(`Chrome did not answer ${command.method} within ${CDP_COMMAND_TIMEOUT_MS / 1000}s`));
+    }, CDP_COMMAND_TIMEOUT_MS);
+    pending.set(command.id, {
+      resolve: (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      reject: (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    });
+    socket.send(JSON.stringify(command));
+  });
+}
+
 export async function chromePath() {
   const candidates = [
     process.env.CHROME_PATH,
