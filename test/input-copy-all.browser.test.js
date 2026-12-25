@@ -9,6 +9,8 @@ import test from "node:test";
 
 import { parse } from "parse5";
 
+import { HEADLESS_FLAGS } from "./fixtures/browser-fixture.js";
+
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const playbooksPath = process.env.HILIGHT_PLAYBOOKS_MODULE || path.join(repoRoot, "src/playbooks.js");
 const { PLAYBOOKS } = await import(pathToFileURL(playbooksPath).href);
@@ -40,15 +42,7 @@ async function headlessChromeState(chrome) {
   try {
     const result = spawnSync(
       chrome,
-      [
-        "--headless=new",
-        "--disable-gpu",
-        "--disable-dev-shm-usage",
-        "--no-sandbox",
-        `--user-data-dir=${path.join(root, "chrome-profile")}`,
-        "--dump-dom",
-        "about:blank",
-      ],
+      [...HEADLESS_FLAGS, `--user-data-dir=${path.join(root, "chrome-profile")}`, "--dump-dom", "about:blank"],
       { stdio: "ignore", timeout: 15_000 },
     );
     chromeLaunchState =
@@ -229,10 +223,7 @@ async function runBrowserScenario(t, scenario, fixture, options = {}) {
     const stdout = await dumpChromeDom(
       chrome,
       [
-        "--headless=new",
-        "--disable-gpu",
-        "--disable-dev-shm-usage",
-        "--no-sandbox",
+        ...HEADLESS_FLAGS,
         `--user-data-dir=${path.join(root, "chrome-profile")}`,
         "--run-all-compositor-stages-before-draw",
         "--virtual-time-budget=5000",

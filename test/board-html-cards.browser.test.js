@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
-import { chromePath, serveFixture } from "./fixtures/browser-fixture.js";
+import { HEADLESS_FLAGS, chromePath, sendCdp, serveFixture } from "./fixtures/browser-fixture.js";
 
 const WIDTH = 1440;
 const HEIGHT = 900;
@@ -39,8 +39,7 @@ class Cdp {
   /** @param {string} method @param {Record<string, unknown>} [params] @param {string} [sessionId] */
   send(method, params = {}, sessionId) {
     const id = ++this.nextId;
-    this.socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
-    return new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
+    return sendCdp(this.socket, this.pending, { id, method, params, ...(sessionId ? { sessionId } : {}) });
   }
 
   /** @param {string} expression @param {string} [sessionId] */
@@ -75,10 +74,7 @@ async function openBrowser(chrome, url, profile) {
   const child = spawn(
     chrome,
     [
-      "--headless=new",
-      "--no-sandbox",
-      "--disable-gpu",
-      "--disable-dev-shm-usage",
+      ...HEADLESS_FLAGS,
       "--no-first-run",
       "--remote-debugging-port=0",
       `--user-data-dir=${profile}`,

@@ -5,7 +5,7 @@ import test from "node:test";
 
 import { parse } from "parse5";
 
-import { chromePath, serveFixture } from "./fixtures/browser-fixture.js";
+import { HEADLESS_FLAGS, chromePath, serveFixture } from "./fixtures/browser-fixture.js";
 
 function dumpChromeDom(chrome, args, timeoutMs) {
   return new Promise((resolve, reject) => {
@@ -79,10 +79,7 @@ async function runBrowserFixture(t, fixtureName) {
     const stdout = await dumpChromeDom(
       chrome,
       [
-        "--headless=new",
-        "--disable-gpu",
-        "--disable-dev-shm-usage",
-        "--no-sandbox",
+        ...HEADLESS_FLAGS,
         `--user-data-dir=${path.join(site.root, "chrome-profile")}`,
         "--run-all-compositor-stages-before-draw",
         "--virtual-time-budget=20000",
